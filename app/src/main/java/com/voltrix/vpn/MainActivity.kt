@@ -2,6 +2,7 @@
 package com.voltrix.vpn
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -13,32 +14,40 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private var connected = false
+
     private lateinit var status: TextView
     private lateinit var connectButton: TextView
 
     private val blue = Color.rgb(35, 155, 255)
-    private val background = Color.rgb(8, 12, 22)
+    private val backgroundColor = Color.rgb(8, 12, 22)
     private val muted = Color.rgb(145, 160, 185)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+
+        window.statusBarColor = backgroundColor
+        window.navigationBarColor = backgroundColor
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(24, 35, 24, 24)
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColor)
         }
 
         val scroll = ScrollView(this)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView {
+        fun makeText(
+            value: String,
+            size: Float,
+            color: Int,
+            bold: Boolean = false
+        ): TextView {
             return TextView(this).apply {
                 text = value
                 textSize = size
@@ -48,27 +57,28 @@ class MainActivity : Activity() {
             }
         }
 
-        val logo = text("VOLTRIX", 30f, Color.WHITE, true)
-        content.addView(logo)
+        content.addView(
+            makeText("VOLTRIX", 30f, Color.WHITE, true)
+        )
 
-        val subtitle = text("SECURE CONNECTION", 11f, blue, true)
-        subtitle.letterSpacing = 0.22f
-        content.addView(subtitle)
+        content.addView(
+            makeText("SECURE CONNECTION", 11f, blue, true)
+        )
 
-        val space = View(this)
-        content.addView(space, LinearLayout.LayoutParams(1, 55))
+        content.addView(
+            makeText("NOT CONNECTED", 14f, muted, true).also {
+                status = it
+            }
+        )
 
-        status = text("NOT CONNECTED", 14f, muted, true)
-        content.addView(status)
-
-        connectButton = text("⏻", 76f, Color.WHITE, true).apply {
+        connectButton = makeText(
+            "⏻", 76f, Color.WHITE, true
+        ).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.rgb(17, 91, 165))
                 setStroke(3, blue)
             }
-            elevation = 14f
-            gravity = Gravity.CENTER
         }
 
         val buttonParams = LinearLayout.LayoutParams(190, 190)
@@ -78,26 +88,26 @@ class MainActivity : Activity() {
         connectButton.setOnClickListener {
             Toast.makeText(
                 this,
-                "VPN engine is not configured yet",
+                "WireGuard engine is not configured yet",
                 Toast.LENGTH_SHORT
             ).show()
         }
 
         content.addView(
-            text("Tap to connect", 16f, Color.WHITE, true)
+            makeText("Tap to connect", 16f, Color.WHITE, true)
         )
 
-        val spacer = View(this)
-        content.addView(spacer, LinearLayout.LayoutParams(1, 45))
-
-        content.addView(text("SELECT LOCATION", 12f, muted, true))
+        content.addView(
+            makeText("SELECT LOCATION", 12f, muted, true)
+        )
 
         val country = TextView(this).apply {
             text = "🇩🇪   Germany                     ›"
             textSize = 17f
             setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
             setPadding(20, 20, 20, 20)
+
             background = GradientDrawable().apply {
                 setColor(Color.rgb(19, 28, 44))
                 cornerRadius = 20f
@@ -105,11 +115,12 @@ class MainActivity : Activity() {
             }
         }
 
-        val countryParams = LinearLayout.LayoutParams(
-            -1, -2
+        content.addView(
+            country,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                setMargins(0, 15, 0, 25)
+            }
         )
-        countryParams.setMargins(0, 15, 0, 25)
-        content.addView(country, countryParams)
 
         country.setOnClickListener {
             val countries = arrayOf(
@@ -122,31 +133,40 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("Select server")
                 .setItems(countries) { _, which ->
-                    country.text = "🌐   ${countries[which]}                     ›"
+                    country.text =
+                        "🌐   ${countries[which]}   ›"
                 }
                 .show()
         }
 
         content.addView(
-            text("YOUR CONNECTION", 12f, muted, true)
+            makeText("YOUR CONNECTION", 12f, muted, true)
         )
 
-        val info = text(
-            "Protocol: WireGuard\nStatus: Waiting for setup\nEncryption: Not connected",
+        val info = makeText(
+            "Protocol: WireGuard\n" +
+            "Status: Waiting for setup\n" +
+            "Encryption: Not connected",
             14f,
             Color.WHITE
         )
+
         info.setPadding(10, 20, 10, 20)
         content.addView(info)
 
         content.addView(
-            text("VOLTRIX VPN  •  VERSION 1.0", 10f, muted)
+            makeText(
+                "VOLTRIX VPN • VERSION 1.0",
+                10f,
+                muted
+            )
         )
 
         scroll.addView(content)
+
         root.addView(
             scroll,
-            LinearLayout.LayoutParams(-1, 0, 1f)
+            LinearLayout.LayoutParams(-1, -1)
         )
 
         setContentView(root)
