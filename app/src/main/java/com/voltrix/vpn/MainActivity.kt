@@ -8,7 +8,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 
 class MainActivity : Activity() {
@@ -17,10 +17,41 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var connectButton: TextView
+    private lateinit var countryButton: TextView
 
     private val blue = Color.rgb(35, 155, 255)
     private val backgroundColor = Color.rgb(8, 12, 22)
     private val muted = Color.rgb(145, 160, 185)
+
+    private val countries = listOf(
+        "🇩🇪 Germany",
+        "🇳🇱 Netherlands",
+        "🇫🇷 France",
+        "🇵🇱 Poland",
+        "🇬🇧 United Kingdom",
+        "🇨🇭 Switzerland",
+        "🇸🇪 Sweden",
+        "🇳🇴 Norway",
+        "🇫🇮 Finland",
+        "🇮🇹 Italy",
+        "🇪🇸 Spain",
+        "🇹🇷 Turkey",
+        "🇺🇸 United States",
+        "🇨🇦 Canada",
+        "🇧🇷 Brazil",
+        "🇲🇽 Mexico",
+        "🇦🇷 Argentina",
+        "🇯🇵 Japan",
+        "🇸🇬 Singapore",
+        "🇰🇷 South Korea",
+        "🇮🇳 India",
+        "🇭🇰 Hong Kong",
+        "🇦🇺 Australia",
+        "🇳🇿 New Zealand",
+        "🇿🇦 South Africa"
+    )
+
+    private var selectedCountry = countries[0]
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,7 +119,7 @@ class MainActivity : Activity() {
         connectButton.setOnClickListener {
             Toast.makeText(
                 this,
-                "WireGuard engine is not configured yet",
+                "VPN server connection is not configured yet",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -101,8 +132,8 @@ class MainActivity : Activity() {
             makeText("SELECT LOCATION", 12f, muted, true)
         )
 
-        val country = TextView(this).apply {
-            text = "🇩🇪   Germany                     ›"
+        countryButton = TextView(this).apply {
+            text = "$selectedCountry                     ›"
             textSize = 17f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -116,27 +147,14 @@ class MainActivity : Activity() {
         }
 
         content.addView(
-            country,
+            countryButton,
             LinearLayout.LayoutParams(-1, -2).apply {
                 setMargins(0, 15, 0, 25)
             }
         )
 
-        country.setOnClickListener {
-            val countries = arrayOf(
-                "Germany",
-                "Netherlands",
-                "France",
-                "Poland"
-            )
-
-            AlertDialog.Builder(this)
-                .setTitle("Select server")
-                .setItems(countries) { _, which ->
-                    country.text =
-                        "🌐   ${countries[which]}   ›"
-                }
-                .show()
+        countryButton.setOnClickListener {
+            showCountryPicker()
         }
 
         content.addView(
@@ -170,5 +188,81 @@ class MainActivity : Activity() {
         )
 
         setContentView(root)
+    }
+
+    private fun showCountryPicker() {
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 15, 20, 10)
+        }
+
+        val search = EditText(this).apply {
+            hint = "Search country..."
+            textSize = 16f
+            singleLine = true
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.GRAY)
+        }
+
+        val listView = ListView(this)
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            countries.toMutableList()
+        )
+
+        listView.adapter = adapter
+
+        dialogContent.addView(
+            search,
+            LinearLayout.LayoutParams(-1, -2)
+        )
+
+        dialogContent.addView(
+            listView,
+            LinearLayout.LayoutParams(
+                -1,
+                420
+            )
+        )
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Select server")
+            .setView(dialogContent)
+            .setNegativeButton("Close", null)
+            .create()
+
+        search.addTextChangedListener(
+            object : android.text.TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?,
+                    start: Int,
+                    count: Int,
+                    after: Int
+                ) {}
+
+                override fun onTextChanged(
+                    s: CharSequence?,
+                    start: Int,
+                    before: Int,
+                    count: Int
+                ) {
+                    adapter.filter.filter(s)
+                }
+
+                override fun afterTextChanged(
+                    s: android.text.Editable?
+                ) {}
+            }
+        )
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            selectedCountry = adapter.getItem(position) ?: countries[0]
+            countryButton.text = "$selectedCountry                     ›"
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 }
