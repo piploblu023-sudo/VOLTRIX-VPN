@@ -3,8 +3,6 @@ package com.voltrix.vpn
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent
-import android.net.VpnService
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -13,28 +11,20 @@ import android.view.Gravity
 import android.widget.*
 import android.text.TextWatcher
 import android.text.Editable
-import com.wireguard.android.backend.GoBackend
-import com.wireguard.android.backend.Tunnel
-import com.wireguard.config.Config
 
 class MainActivity : Activity() {
 
-    private lateinit var countryButton: TextView
     private lateinit var status: TextView
     private lateinit var connectButton: TextView
+    private lateinit var countryButton: TextView
+    private lateinit var info: TextView
 
     private val blue = Color.rgb(35, 155, 255)
     private val bg = Color.rgb(8, 12, 22)
     private val muted = Color.rgb(145, 160, 185)
 
-    private val backend by lazy { GoBackend(this) }
-    private val tunnel = VoltrixTunnel()
-
-    private var vpnConfig: Config? = null
     private var connected = false
-
-    private val CONFIG_REQUEST = 1001
-    private val VPN_REQUEST = 1002
+    private var selectedCountry = "🇩🇪 Germany"
 
     private val countries = listOf(
         "🇩🇪 Germany",
@@ -64,15 +54,12 @@ class MainActivity : Activity() {
         "🇿🇦 South Africa"
     )
 
-    private var selectedCountry = "🇩🇪 Germany"
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val prefs = getSharedPreferences("voltrix", MODE_PRIVATE)
-        selectedCountry = prefs.getString(
-            "country", "🇩🇪 Germany"
-        ) ?: "🇩🇪 Germany"
+        selectedCountry = getSharedPreferences(
+            "voltrix", MODE_PRIVATE
+        ).getString("country", "🇩🇪 Germany") ?: "🇩🇪 Germany"
 
         window.statusBarColor = bg
         window.navigationBarColor = bg
@@ -80,7 +67,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 35, 24, 24)
+            setPadding(24, 30, 24, 24)
             setBackgroundColor(bg)
         }
 
@@ -107,12 +94,17 @@ class MainActivity : Activity() {
         }
 
         content.addView(
-            makeText("VOLTRIX", 32f, Color.WHITE, true)
+            makeText("VOLTRIX", 34f, Color.WHITE, true)
         )
 
         content.addView(
-            makeText("SECURE CONNECTION", 11f, blue, true)
+            makeText("SECURE CONNECTION", 12f, blue, true)
         )
+
+        val space = LinearLayout.LayoutParams(
+            -1, 25
+        )
+        content.addView(Space(this), space)
 
         status = makeText(
             "NOT CONNECTED", 14f, muted, true
@@ -132,22 +124,30 @@ class MainActivity : Activity() {
         content.addView(
             connectButton,
             LinearLayout.LayoutParams(190, 190).apply {
-                setMargins(0, 25, 0, 25)
+                setMargins(0, 25, 0, 20)
             }
         )
 
         connectButton.setOnClickListener {
             if (connected) {
-                disconnectVpn()
-            } else if (vpnConfig == null) {
-                chooseConfig()
+                connected = false
+                status.text = "NOT CONNECTED"
+                connectButton.text = "⏻"
+                info.text = "Protocol: WireGuard\nStatus: Server not configured"
             } else {
-                requestVpnPermission()
+                AlertDialog.Builder(this)
+                    .setTitle("VOLTRIX VPN")
+                    .setMessage(
+                        "Сервер пока не настроен.\n\n" +
+                        "Сначала необходимо подключить сервер VOLTRIX VPN."
+                    )
+                    .setPositiveButton("Понятно", null)
+                    .show()
             }
         }
 
         content.addView(
-            makeText("Tap to connect", 16f, Color.WHITE, true)
+            makeText("Tap to connect", 15f, Color.WHITE, true)
         )
 
         content.addView(
@@ -182,9 +182,9 @@ class MainActivity : Activity() {
             makeText("YOUR CONNECTION", 12f, muted, true)
         )
 
-        val info = makeText(
+        info = makeText(
             "Protocol: WireGuard\n" +
-            "Status: Waiting for setup\n" +
+            "Status: Server not configured\n" +
             "Encryption: Not connected",
             14f,
             Color.WHITE
@@ -202,6 +202,7 @@ class MainActivity : Activity() {
         )
 
         scroll.addView(content)
+
         root.addView(
             scroll,
             LinearLayout.LayoutParams(-1, -1)
@@ -210,141 +211,8 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun chooseConfig() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-        }
-
-        startActivityForResult(intent, CONFIG_REQUEST)
-    }
-
-    private fun requestVpnPermission() {
-        val intent = VpnService.prepare(this)
-
-        if (intent != null) {
-            startActivityForResult(intent, VPN_REQUEST)
-        } else {
-            connectVpn()
-        }
-    }
-
-    @Deprecated("Legacy activity result API")
-    override fun onActivityResult(
-        requestCode: Int,
-        resultCode: Int,
-        data: Intent?
-    ) {
-        super.onActivityResult(requestCode, resultCode, data)
-
-        if (requestCode == CONFIG_REQUEST &&
-            resultCode == Activity.RESULT_OK
-        ) {
-            val uri = data?.data ?: return
-
-            try {
-                contentResolver.openInputStream(uri).use { stream ->
-                    if (stream == null) {
-                        throw Exception("Cannot read config")
-                    }
-                    vpnConfig = Config.parse(stream)
-                }
-
-                Toast.makeText(
-                    this,
-                    "WireGuard config loaded",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                requestVpnPermission()
-
-            } catch (e: Exception) {
-                vpnConfig = null
-                showError("Invalid WireGuard config: ${e.message}")
-            }
-        }
-
-        if (requestCode == VPN_REQUEST) {
-            if (resultCode == Activity.RESULT_OK) {
-                connectVpn()
-            } else {
-                showError("VPN permission was not granted")
-            }
-        }
-    }
-
-    private fun connectVpn() {
-        val config = vpnConfig ?: run {
-            chooseConfig()
-            return
-        }
-
-        status.text = "CONNECTING..."
-
-        Thread {
-            try {
-                backend.setState(
-                    tunnel,
-                    Tunnel.State.UP,
-                    config
-                )
-
-                runOnUiThread {
-                    connected = true
-                    status.text = "CONNECTED"
-                    connectButton.text = "×"
-                    Toast.makeText(
-                        this,
-                        "WireGuard tunnel started",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    connected = false
-                    status.text = "CONNECTION ERROR"
-                    connectButton.text = "⏻"
-                    showError(e.message ?: "Unknown error")
-                }
-            }
-        }.start()
-    }
-
-    private fun disconnectVpn() {
-        status.text = "DISCONNECTING..."
-
-        Thread {
-            try {
-                backend.setState(
-                    tunnel,
-                    Tunnel.State.DOWN,
-                    null
-                )
-
-                runOnUiThread {
-                    connected = false
-                    status.text = "NOT CONNECTED"
-                    connectButton.text = "⏻"
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    showError(e.message ?: "Disconnect error")
-                }
-            }
-        }.start()
-    }
-
-    private fun showError(message: String) {
-        AlertDialog.Builder(this)
-            .setTitle("VOLTRIX VPN")
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
-    }
-
     private fun showCountryPicker() {
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 10, 20, 10)
@@ -387,26 +255,25 @@ class MainActivity : Activity() {
         search.addTextChangedListener(
             object : TextWatcher {
                 override fun beforeTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int
+                    s: CharSequence?, start: Int,
+                    count: Int, after: Int
                 ) {}
 
                 override fun onTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    before: Int,
-                    count: Int
+                    s: CharSequence?, start: Int,
+                    before: Int, count: Int
                 ) {
                     adapter.filter.filter(s)
                 }
 
-                override fun afterTextChanged(s: Editable?) {}
+                override fun afterTextChanged(
+                    s: Editable?
+                ) {}
             }
         )
 
         list.setOnItemClickListener { _, _, position, _ ->
+
             selectedCountry =
                 adapter.getItem(position) ?: countries[0]
 
@@ -414,9 +281,9 @@ class MainActivity : Activity() {
 
             getSharedPreferences(
                 "voltrix", MODE_PRIVATE
-            ).edit().putString(
-                "country", selectedCountry
-            ).apply()
+            ).edit()
+                .putString("country", selectedCountry)
+                .apply()
 
             dialog.dismiss()
         }
