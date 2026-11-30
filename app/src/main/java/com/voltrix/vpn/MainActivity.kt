@@ -8,19 +8,17 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.*
+import android.text.TextWatcher
+import android.text.Editable
 
 class MainActivity : Activity() {
 
-    private var connected = false
-
-    private lateinit var status: TextView
-    private lateinit var connectButton: TextView
     private lateinit var countryButton: TextView
+    private lateinit var status: TextView
 
     private val blue = Color.rgb(35, 155, 255)
-    private val backgroundColor = Color.rgb(8, 12, 22)
+    private val bg = Color.rgb(8, 12, 22)
     private val muted = Color.rgb(145, 160, 185)
 
     private val countries = listOf(
@@ -51,19 +49,24 @@ class MainActivity : Activity() {
         "🇿🇦 South Africa"
     )
 
-    private var selectedCountry = countries[0]
+    private var selectedCountry = "🇩🇪 Germany"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = backgroundColor
-        window.navigationBarColor = backgroundColor
+        val prefs = getSharedPreferences("voltrix", MODE_PRIVATE)
+        selectedCountry = prefs.getString(
+            "country", "🇩🇪 Germany"
+        ) ?: "🇩🇪 Germany"
+
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 35, 24, 24)
-            setBackgroundColor(backgroundColor)
+            setBackgroundColor(bg)
         }
 
         val scroll = ScrollView(this)
@@ -89,20 +92,19 @@ class MainActivity : Activity() {
         }
 
         content.addView(
-            makeText("VOLTRIX", 30f, Color.WHITE, true)
+            makeText("VOLTRIX", 32f, Color.WHITE, true)
         )
 
         content.addView(
             makeText("SECURE CONNECTION", 11f, blue, true)
         )
 
-        content.addView(
-            makeText("NOT CONNECTED", 14f, muted, true).also {
-                status = it
-            }
+        status = makeText(
+            "NOT CONNECTED", 14f, muted, true
         )
+        content.addView(status)
 
-        connectButton = makeText(
+        val connectButton = makeText(
             "⏻", 76f, Color.WHITE, true
         ).apply {
             background = GradientDrawable().apply {
@@ -112,14 +114,17 @@ class MainActivity : Activity() {
             }
         }
 
-        val buttonParams = LinearLayout.LayoutParams(190, 190)
-        buttonParams.setMargins(0, 25, 0, 25)
-        content.addView(connectButton, buttonParams)
+        content.addView(
+            connectButton,
+            LinearLayout.LayoutParams(190, 190).apply {
+                setMargins(0, 25, 0, 25)
+            }
+        )
 
         connectButton.setOnClickListener {
             Toast.makeText(
                 this,
-                "VPN server connection is not configured yet",
+                "VPN server is not configured yet",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -133,12 +138,11 @@ class MainActivity : Activity() {
         )
 
         countryButton = TextView(this).apply {
-            text = "$selectedCountry                     ›"
+            text = "$selectedCountry     ›"
             textSize = 17f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setPadding(20, 20, 20, 20)
-
             background = GradientDrawable().apply {
                 setColor(Color.rgb(19, 28, 44))
                 cornerRadius = 20f
@@ -173,15 +177,14 @@ class MainActivity : Activity() {
         content.addView(info)
 
         content.addView(
-            makeText(
-                "VOLTRIX VPN • VERSION 1.0",
-                10f,
-                muted
-            )
+            makeText("25 GLOBAL LOCATIONS", 11f, blue, true)
+        )
+
+        content.addView(
+            makeText("VOLTRIX VPN • VERSION 1.0", 10f, muted)
         )
 
         scroll.addView(content)
-
         root.addView(
             scroll,
             LinearLayout.LayoutParams(-1, -1)
@@ -191,20 +194,21 @@ class MainActivity : Activity() {
     }
 
     private fun showCountryPicker() {
-        val dialogContent = LinearLayout(this).apply {
+
+        val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 15, 20, 10)
+            setPadding(20, 10, 20, 10)
         }
 
         val search = EditText(this).apply {
             hint = "Search country..."
             textSize = 16f
-            singleLine = true
+            maxLines = 1
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
         }
 
-        val listView = ListView(this)
+        val list = ListView(this)
 
         val adapter = ArrayAdapter(
             this,
@@ -212,29 +216,26 @@ class MainActivity : Activity() {
             countries.toMutableList()
         )
 
-        listView.adapter = adapter
+        list.adapter = adapter
 
-        dialogContent.addView(
+        layout.addView(
             search,
             LinearLayout.LayoutParams(-1, -2)
         )
 
-        dialogContent.addView(
-            listView,
-            LinearLayout.LayoutParams(
-                -1,
-                420
-            )
+        layout.addView(
+            list,
+            LinearLayout.LayoutParams(-1, 420)
         )
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Select server")
-            .setView(dialogContent)
+            .setTitle("Choose your region")
+            .setView(layout)
             .setNegativeButton("Close", null)
             .create()
 
         search.addTextChangedListener(
-            object : android.text.TextWatcher {
+            object : TextWatcher {
                 override fun beforeTextChanged(
                     s: CharSequence?,
                     start: Int,
@@ -252,14 +253,24 @@ class MainActivity : Activity() {
                 }
 
                 override fun afterTextChanged(
-                    s: android.text.Editable?
+                    s: Editable?
                 ) {}
             }
         )
 
-        listView.setOnItemClickListener { _, _, position, _ ->
-            selectedCountry = adapter.getItem(position) ?: countries[0]
-            countryButton.text = "$selectedCountry                     ›"
+        list.setOnItemClickListener { _, _, position, _ ->
+
+            selectedCountry =
+                adapter.getItem(position) ?: countries[0]
+
+            countryButton.text = "$selectedCountry     ›"
+
+            getSharedPreferences(
+                "voltrix", MODE_PRIVATE
+            ).edit().putString(
+                "country", selectedCountry
+            ).apply()
+
             dialog.dismiss()
         }
 
